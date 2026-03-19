@@ -20,6 +20,14 @@
 
 双击运行 `成绩均分计算器.exe` 即可。
 
+### 2. 源码方式运行（优化版）
+
+```bash
+python grade_calculator.py
+```
+
+> 说明：优化版源码将核心计算逻辑拆分到 `calculator_core.py`，便于维护与测试。
+
 ## 📋 Excel文件格式要求
 
 您的成绩Excel文件需要包含以下列：
