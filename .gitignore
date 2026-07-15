@@ -10,3 +10,6 @@ pydecipher_out/
 tools/
 Q
 __tmp_test.py
+
+.omo/evidence/
+.omo/package-*/

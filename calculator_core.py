@@ -236,6 +236,10 @@ def calculate_all_semesters(prepared_df: pd.DataFrame) -> dict[str, dict[str, An
 
 def calculate_total_stats(prepared_df: pd.DataFrame) -> dict[str, Any]:
     included = prepared_df[prepared_df[COL_SHOULD_INCLUDE]].copy()
+    course_rows = prepared_df.copy()
+    course_rows[COURSE_NAME_COL] = (
+        "[" + course_rows[COL_SEMESTER].astype(str) + "] " + course_rows[COURSE_NAME_COL].astype(str)
+    )
 
     total_courses = int(len(prepared_df))
     included_courses = int(len(included))
@@ -259,11 +263,6 @@ def calculate_total_stats(prepared_df: pd.DataFrame) -> dict[str, Any]:
         max_score_course = f"[{max_row[COL_SEMESTER]}] {max_row[COURSE_NAME_COL]}"
         min_score_course = f"[{min_row[COL_SEMESTER]}] {min_row[COURSE_NAME_COL]}"
 
-        included = included.copy()
-        included[COURSE_NAME_COL] = (
-            "[" + included[COL_SEMESTER].astype(str) + "] " + included[COURSE_NAME_COL].astype(str)
-        )
-
     return SemesterStats(
         semester="全部学期",
         average=round(average, 2),
@@ -275,7 +274,7 @@ def calculate_total_stats(prepared_df: pd.DataFrame) -> dict[str, Any]:
         max_score_course=max_score_course,
         min_score=min_score,
         min_score_course=min_score_course,
-        courses=_course_rows(included),
+        courses=_course_rows(course_rows),
         calculation_time=_now_str(),
     ).to_dict()
 

@@ -96,6 +96,17 @@ class CalculatorCoreTests(unittest.TestCase):
                     "考试类型": "考试",
                     "是否有效": "是",
                 },
+                {
+                    "学年学期": "2024-2025学年2学期",
+                    "课程名": "课程C",
+                    "总成绩": 95,
+                    "学分": 2,
+                    "课程类别": "通识选修",
+                    "课程性质": "选修",
+                    "校公选课类别": "校公选",
+                    "考试类型": "考试",
+                    "是否有效": "是",
+                },
             ]
         )
 
@@ -106,9 +117,19 @@ class CalculatorCoreTests(unittest.TestCase):
         self.assertEqual(len(by_semester), 2)
         self.assertAlmostEqual(total["average"], 86.0, places=2)
         self.assertEqual(total["included_courses"], 2)
-        self.assertEqual(total["total_courses"], 2)
+        self.assertEqual(total["total_courses"], 3)
         self.assertEqual(total["max_score"], 90.0)
         self.assertEqual(total["min_score"], 80.0)
+        self.assertEqual(len(total["courses"]), 3)
+        self.assertEqual(
+            {course["course_name"] for course in total["courses"]},
+            {
+                "[2024-2025学年1学期] 课程A",
+                "[2024-2025学年2学期] 课程B",
+                "[2024-2025学年2学期] 课程C",
+            },
+        )
+        self.assertFalse(next(course for course in total["courses"] if course["course_name"].endswith("课程C"))["should_include"])
 
 
 if __name__ == "__main__":
