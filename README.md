@@ -21,7 +21,7 @@
 ### Windows 10/11 x64
 
 1. 打开 [Releases](https://github.com/Keruser/HEU-Weighted-Average-Calculator/releases/latest)。
-2. 下载 `HEU-Weighted-Average-Calculator-v1.0.0-windows-x64.zip`。
+2. 下载 `HEU-Weighted-Average-Calculator-v1.0.1-windows-x64.zip`。
 3. 将 ZIP 完整解压到一个独立文件夹。
 4. 双击 `成绩均分计算器.exe`。
 5. 点击“选择文件”，载入教务系统导出的 Excel 成绩表。
@@ -164,6 +164,11 @@ python -m unittest discover -s tests -v
 ### 多学期对比缺少学期
 
 检查 `学年学期` 的文本是否统一，例如 `2024-2025学年1学期`。完成“全部学期”计算后再刷新对比。
+
+## v1.0.1 更新内容
+
+- 无计入课程的学期保留明细，不参与趋势和排名。真实 0 分仍会计入。
+- 重新计算后请刷新学期对比，再导出当前范围的报告。
 
 ## v1.0.0 更新内容
 
