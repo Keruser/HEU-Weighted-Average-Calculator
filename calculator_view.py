@@ -214,8 +214,12 @@ class CalculatorView:
         analysis_scroll = ttk.Scrollbar(analysis, orient="vertical", command=self.analysis_text.yview)
         analysis_scroll.grid(row=1, column=1, sticky="ns")
         self.analysis_text.configure(yscrollcommand=analysis_scroll.set)
-        self.set_analysis("完成均分计算后，点击“刷新对比”查看多学期趋势。")
         self.refresh_button.state(["disabled"])
+        self._reset_comparison()
+
+    def _reset_comparison(self) -> None:
+        self.comparison_tree.delete(*self.comparison_tree.get_children())
+        self.set_analysis("完成均分计算后，点击“刷新对比”查看多学期趋势。")
         self.export_button.state(["disabled"])
 
     def _build_status_bar(self) -> None:
@@ -232,11 +236,12 @@ class CalculatorView:
         self.calculate_button.state(["!disabled"])
         self.save_button.state(["disabled"])
         self.refresh_button.state(["disabled"])
-        self.export_button.state(["disabled"])
+        self._reset_comparison()
 
     def set_result_ready(self) -> None:
         self.save_button.state(["!disabled"])
         self.refresh_button.state(["!disabled"])
+        self._reset_comparison()
 
     def set_comparison_ready(self) -> None:
         self.export_button.state(["!disabled"])

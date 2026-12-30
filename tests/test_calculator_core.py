@@ -6,6 +6,7 @@ from calculator_core import (
     calculate_all_semesters,
     calculate_semester_stats,
     calculate_total_stats,
+    generate_analysis,
     prepare_dataframe,
 )
 
@@ -130,6 +131,59 @@ class CalculatorCoreTests(unittest.TestCase):
             },
         )
         self.assertFalse(next(course for course in total["courses"] if course["course_name"].endswith("课程C"))["should_include"])
+
+
+class SemesterAnalysisTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.prepared = prepare_dataframe(pd.DataFrame({
+            "学年学期": ["A", "A", "B", "C", "D"],
+            "课程名": ["数学", "英语", "音乐", "物理", "实践"],
+            "总成绩": [80, 90, 99, 0, 95],
+            "学分": [2, 2, 1, 1, 0],
+            "课程性质": ["必修", "必修", "选修", "必修", "必修"],
+            "是否有效": ["是"] * 5,
+        }))
+
+    def test_one_valid_semester_and_an_excluded_semester(self) -> None:
+        data = self.prepared.iloc[:3]
+        semesters = calculate_all_semesters(data)
+        total = calculate_total_stats(data)
+        report = generate_analysis(semesters, total)
+
+        self.assertEqual(total["average"], 85.0)
+        self.assertEqual(semesters["B"]["included_courses"], 0)
+        self.assertFalse(semesters["B"]["courses"][0]["should_include"])
+        self.assertIn("A: 85.00 分", report)
+        self.assertIn("B: 无计入课程", report)
+        self.assertIn("样本学期不足", report)
+        for text in ("下降", "需要关注学期", "表现最佳学期", "稳定性", "下滑"):
+            self.assertNotIn(text, report)
+
+    def test_zero_is_a_score_and_gaps_do_not_affect_trend(self) -> None:
+        semesters = calculate_all_semesters(self.prepared)
+        total = calculate_total_stats(self.prepared)
+        report = generate_analysis(semesters, total)
+
+        self.assertEqual(total["average"], 68.0)
+        self.assertEqual(total["total_credits"], 5.0)
+        self.assertIn("C: 0.00 分", report)
+        self.assertIn("较 A 下降 85.00 分", report)
+        self.assertIn("从 A 到 C，平均分下降了 85.00 分", report)
+        self.assertIn("表现最佳学期：A", report)
+        self.assertIn("需要关注学期：C", report)
+        self.assertIn("方差：3612.50", report)
+        self.assertIn("D: 无计入课程", report)
+
+    def test_no_valid_semesters(self) -> None:
+        data = self.prepared.iloc[[2, 4]]
+        report = generate_analysis(calculate_all_semesters(data), calculate_total_stats(data))
+
+        self.assertIn("B: 无计入课程", report)
+        self.assertIn("D: 无计入课程", report)
+        self.assertIn("总加权平均分：无计入课程", report)
+        for text in ("0.00 分", "基准学期", "表现最佳学期", "需要关注学期", "方差", "💡"):
+            self.assertNotIn(text, report)
+        self.assertEqual(generate_analysis({}, {}), "暂无数据\n")
 
 
 if __name__ == "__main__":

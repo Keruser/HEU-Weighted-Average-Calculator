@@ -287,53 +287,65 @@ def generate_analysis(
         return "暂无数据\n"
 
     semesters = sorted(semester_stats.keys())
-    averages = [float(semester_stats[s]["average"]) for s in semesters]
+    # 无计入课程时均分字段也为 0.0，按计入学分筛选以保留真实零分。
+    averages = {
+        s: float(semester_stats[s]["average"])
+        for s in semesters
+        if semester_stats[s]["total_credits"] > 0
+    }
+    valid_semesters = list(averages)
+    has_credits = total_stats["total_credits"] > 0
+    total_average = f"{total_stats['average']:.2f} 分" if has_credits else "无计入课程"
 
     lines: list[str] = []
     lines.append("                    多学期成绩趋势分析报告\n")
     lines.append("【📊 总均分概览】")
-    lines.append(f"  • 总加权平均分：{total_stats['average']:.2f} 分")
+    lines.append(f"  • 总加权平均分：{total_average}")
     lines.append(
         "  • 总计入课程："
         f"{total_stats['included_courses']} 门（{total_stats['total_courses']} 门总课程）"
     )
     lines.append(f"  • 总修读学分：{total_stats['total_credits']:.2f} 学分")
-    lines.append(
-        f"  • 所有学期最高分：{total_stats['max_score_course']}（{total_stats['max_score']:.2f} 分）"
-    )
-    lines.append(
-        f"  • 所有学期最低分：{total_stats['min_score_course']}（{total_stats['min_score']:.2f} 分）"
-    )
+    if has_credits:
+        lines.append(
+            f"  • 当前范围最高分：{total_stats['max_score_course']}（{total_stats['max_score']:.2f} 分）"
+        )
+        lines.append(
+            f"  • 当前范围最低分：{total_stats['min_score_course']}（{total_stats['min_score']:.2f} 分）"
+        )
     lines.append("")
     lines.append("【一、平均分趋势】")
 
-    for index, semester in enumerate(semesters):
-        score = float(semester_stats[semester]["average"])
+    for index, semester in enumerate(valid_semesters):
+        score = averages[semester]
         if index == 0:
             trend = "（基准学期）"
         else:
-            delta = score - float(semester_stats[semesters[index - 1]]["average"])
+            previous = valid_semesters[index - 1]
+            delta = score - averages[previous]
             if delta > 0:
-                trend = f"（↑ 较上学期提升 {delta:.2f} 分）"
+                trend = f"（↑ 较 {previous} 提升 {delta:.2f} 分）"
             elif delta < 0:
-                trend = f"（↓ 较上学期下降 {abs(delta):.2f} 分）"
+                trend = f"（↓ 较 {previous} 下降 {abs(delta):.2f} 分）"
             else:
-                trend = "（→ 与上学期持平）"
+                trend = f"（→ 与 {previous} 持平）"
         lines.append(f"  {semester}: {score:.2f} 分 {trend}")
 
+    overall_delta = None
     if len(averages) > 1:
-        overall_delta = averages[-1] - averages[0]
+        first, last = valid_semesters[0], valid_semesters[-1]
+        overall_delta = averages[last] - averages[first]
         if overall_delta > 0:
-            direction = "上升"
+            change = f"上升了 {overall_delta:.2f} 分"
         elif overall_delta < 0:
-            direction = "下降"
+            change = f"下降了 {abs(overall_delta):.2f} 分"
         else:
-            direction = "保持稳定"
-        lines.append(
-            f"\n  ▶ 整体趋势：从首学期到末学期，平均分{direction}了 {abs(overall_delta):.2f} 分"
-        )
+            change = "持平"
+        lines.append(f"\n  ▶ 整体趋势：从 {first} 到 {last}，平均分{change}")
+    elif averages:
+        lines.append("\n  ▶ 整体趋势：样本学期不足，无法比较")
     else:
-        lines.append("\n  ▶ 整体趋势：样本学期不足，趋势结论仅供参考")
+        lines.append("  无计入课程，无法分析趋势")
 
     lines.append("\n【二、学分修读情况】")
     lines.append(
@@ -343,37 +355,36 @@ def generate_analysis(
     lines.append("\n【三、各学期最高/最低分课程】")
     for semester in semesters:
         data = semester_stats[semester]
+        if semester not in averages:
+            lines.append(f"  {semester}: 无计入课程")
+            continue
         lines.append(f"  {semester}:")
         lines.append(f"    最高分：{data['max_score_course']}（{data['max_score']:.2f} 分）")
         lines.append(f"    最低分：{data['min_score_course']}（{data['min_score']:.2f} 分）")
 
     lines.append("\n【四、总结与建议】")
-    best_semester = max(semesters, key=lambda s: float(semester_stats[s]["average"]))
-    weak_semester = min(semesters, key=lambda s: float(semester_stats[s]["average"]))
-    lines.append(f"  • 表现最佳学期：{best_semester}")
-    lines.append(f"  • 需要关注学期：{weak_semester}")
-    lines.append(f"  • 总加权均分：{total_stats['average']:.2f} 分")
+    lines.append(f"  • 总加权均分：{total_average}")
+    if overall_delta is not None:
+        best_semester = max(averages, key=averages.__getitem__)
+        weak_semester = min(averages, key=averages.__getitem__)
+        lines.append(f"  • 表现最佳学期：{best_semester}")
+        lines.append(f"  • 需要关注学期：{weak_semester}")
 
-    if len(averages) > 1:
-        score_var = variance(averages)
-    else:
-        score_var = 0.0
-    if score_var <= 2:
-        stability_text = "非常稳定"
-    elif score_var <= 8:
-        stability_text = "较为稳定"
-    else:
-        stability_text = "波动较大"
-    lines.append(f"  • 成绩稳定性：{stability_text}（方差：{score_var:.2f}）")
+        score_var = variance(averages.values())
+        if score_var <= 2:
+            stability_text = "非常稳定"
+        elif score_var <= 8:
+            stability_text = "较为稳定"
+        else:
+            stability_text = "波动较大"
+        lines.append(f"  • 成绩稳定性：{stability_text}（方差：{score_var:.2f}）")
 
-    if len(averages) > 1:
-        delta = averages[-1] - averages[0]
         lines.append("\n  💡 建议：")
-        if delta >= 3:
+        if overall_delta >= 3:
             lines.append("      • 成绩持续进步，继续保持当前学习节奏。")
-        elif delta > 0:
+        elif overall_delta > 0:
             lines.append("      • 成绩稳中有升，建议保持优势课程并补齐短板。")
-        elif delta <= -3:
+        elif overall_delta <= -3:
             lines.append("      • 成绩出现明显下滑，建议重点复盘课程投入与时间分配。")
         else:
             lines.append("      • 成绩小幅波动，建议继续保持稳定学习状态。")

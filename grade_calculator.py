@@ -24,6 +24,7 @@ class CourseResult(TypedDict):
 
 
 class StatisticsResult(TypedDict):
+    semester: str
     average: float
     total_courses: int
     included_courses: int
@@ -34,6 +35,19 @@ class StatisticsResult(TypedDict):
     min_score: float
     min_score_course: str
     courses: list[CourseResult]
+
+
+def _comparison_values(data: StatisticsResult) -> tuple[str | int, ...]:
+    has_credits = data["total_credits"] > 0
+    return (
+        data["semester"],
+        f"{data['average']:.2f}" if has_credits else "无计入课程",
+        data["included_courses"],
+        data["total_courses"],
+        f"{data['total_credits']:.2f}",
+        f"{data['max_score']:.2f}" if has_credits else "—",
+        f"{data['min_score']:.2f}" if has_credits else "—",
+    )
 
 
 class GradeCalculator:
@@ -116,6 +130,7 @@ class GradeCalculator:
                 self.semester_stats = {selected_semester: stats}
                 semester_rows = self.df_prepared["__semester"].astype(str) == selected_semester
                 self.total_stats = calculate_total_stats(self.df_prepared[semester_rows])
+                self.total_stats["semester"] = "所选学期合计"
                 self.current_result = stats
 
             self.display_result(self.current_result, selected_semester)
@@ -126,17 +141,21 @@ class GradeCalculator:
             messagebox.showerror("计算失败", f"计算过程中出现错误：\n{exc}")
 
     def display_result(self, result: StatisticsResult, semester_name: str) -> None:
-        score_range = f"{result['max_score']:.0f} / {result['min_score']:.0f}"
+        if result["total_credits"] > 0:
+            average = f"{result['average']:.2f}"
+            score_range = f"{result['max_score']:.0f} / {result['min_score']:.0f}"
+            extremes = f"最高 {result['max_score_course']} · 最低 {result['min_score_course']}"
+        else:
+            average = "无计入课程"
+            score_range = "—"
+            extremes = "无计入课程"
         self.view.set_metrics(
-            f"{result['average']:.2f}",
+            average,
             f"{result['included_courses']} / {result['total_courses']}",
             f"{result['total_credits']:.2f}",
             score_range,
         )
-        self.view.scope_var.set(
-            f"{semester_name} · 排除 {result['excluded_courses']} 门 · "
-            f"最高 {result['max_score_course']} · 最低 {result['min_score_course']}"
-        )
+        self.view.scope_var.set(f"{semester_name} · 排除 {result['excluded_courses']} 门 · {extremes}")
         for course in result["courses"]:
             included = course["should_include"]
             self.view.tree.insert(
@@ -164,19 +183,7 @@ class GradeCalculator:
         self.view.comparison_tree.delete(*self.view.comparison_tree.get_children())
         for semester in sorted(self.semester_stats):
             data = self.semester_stats[semester]
-            self.view.comparison_tree.insert(
-                "",
-                "end",
-                values=(
-                    semester,
-                    f"{data['average']:.2f}",
-                    data["included_courses"],
-                    data["total_courses"],
-                    f"{data['total_credits']:.2f}",
-                    f"{data['max_score']:.2f}",
-                    f"{data['min_score']:.2f}",
-                ),
-            )
+            self.view.comparison_tree.insert("", "end", values=_comparison_values(data))
 
         if self.total_stats is None and self.df_prepared is not None:
             self.total_stats = calculate_total_stats(self.df_prepared)
@@ -184,15 +191,7 @@ class GradeCalculator:
             self.view.comparison_tree.insert(
                 "",
                 "end",
-                values=(
-                    "全部学期",
-                    f"{self.total_stats['average']:.2f}",
-                    self.total_stats["included_courses"],
-                    self.total_stats["total_courses"],
-                    f"{self.total_stats['total_credits']:.2f}",
-                    f"{self.total_stats['max_score']:.2f}",
-                    f"{self.total_stats['min_score']:.2f}",
-                ),
+                values=_comparison_values(self.total_stats),
                 tags=("total",),
             )
             self.view.set_analysis(generate_analysis(self.semester_stats, self.total_stats))
